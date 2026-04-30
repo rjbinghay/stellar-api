@@ -6,15 +6,18 @@ from app.user_service import (
     current_user_avatar_response,
     add_current_user_wishlist_item,
     get_current_user_wishlist,
+    get_user_collections,
     login_user as login_user_workflow,
     logout_user as logout_user_workflow,
     refresh_tokens as refresh_tokens_workflow,
     register_user as register_user_workflow,
     remove_current_user_wishlist_item,
+    remove_from_collection,
     update_current_user,
     update_current_user_avatar,
     update_current_user_email,
     update_current_user_password,
+    set_collection_status,
 )
 
 users_bp = Blueprint("users", __name__, url_prefix="/users")
@@ -58,7 +61,8 @@ def update_user_profile():
 @users_bp.patch("/me/avatar")
 @require_auth
 def update_user_avatar():
-    updated_user, error = update_current_user_avatar(request.files.get("avatar"))
+    updated_user, error = update_current_user_avatar(
+        request.files.get("avatar"))
     if error:
         return error
     return jsonify(updated_user), 200
@@ -140,3 +144,30 @@ def refresh_tokens():
 def logout_user():
     raw_refresh = request.cookies.get("refresh_token")
     return logout_user_workflow(raw_refresh)
+
+
+"""COLLECTION ROUTES - Handles user game collection management (playing, completed, not played)"""
+
+
+@users_bp.post("/me/collections")
+@require_auth
+def list_collections():
+    return jsonify(get_user_collections()), 200
+
+
+@users_bp.put("/me/collections/<int:game_id>")
+@require_auth
+def update_collection(game_id: int):
+    payload = request.get_json(silent=True) or {}
+    status = payload.get("status")
+
+    collection_item = set_collection_status(game_id, status)
+    return jsonify(collection_item), 200
+
+
+@users_bp.delete("/me/collections/<int:game_id>")
+@require_auth
+def delete_collection(game_id: int):
+    # user_id = int(get_jwt_identity())
+    remove_from_collection(game_id)
+    return "", 204

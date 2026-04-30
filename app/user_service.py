@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from io import BytesIO
 
 from flask import current_app, g, jsonify, make_response, send_file
+from app.models import UserCollectionGame
 
 from app.extensions import db_session
 from app.auth_services import (
@@ -20,7 +21,8 @@ from app.models import RawgGame, User, WishlistItem
 
 
 def register_user(payload: dict):
-    required_fields = ["firstname", "lastname", "password", "email", "date_of_birth"]
+    required_fields = ["firstname", "lastname",
+                       "password", "email", "date_of_birth"]
     missing = [field for field in required_fields if field not in payload]
     if missing:
         return None, (jsonify({"detail": f"Missing required fields: {', '.join(missing)}"}), 400)
@@ -233,7 +235,8 @@ def update_current_user_password(payload: dict):
 
     if current_password == new_password:
         return None, (
-            jsonify({"detail": "new_password must be different from current_password"}),
+            jsonify(
+                {"detail": "new_password must be different from current_password"}),
             400,
         )
 
@@ -273,7 +276,8 @@ def update_current_user_email(payload: dict):
         or not isinstance(password, str)
     ):
         return None, (
-            jsonify({"detail": "current_email, new_email, and password must be strings"}),
+            jsonify(
+                {"detail": "current_email, new_email, and password must be strings"}),
             400,
         )
 
@@ -435,3 +439,69 @@ def clear_auth_cookies(response):
     }
     response.delete_cookie("access_token", **cookie_kwargs)
     response.delete_cookie("refresh_token", **cookie_kwargs)
+
+
+"""COLLECTION SERVICE - Handles user game collection management (playing, completed, not played)"""
+
+COLLECTION_STATUSES = {"playing", "completed", "not_played"}
+
+
+def serialize_collection_item(item: UserCollectionGame):
+    return {
+        "game_id": item.game_id,
+        "status": item.status,
+        "created_at": item.created_at.isoformat(),
+        "updated_at": item.updated_at.isoformat(),
+    }
+
+
+def get_user_collections():
+    user = current_user()
+
+    if user is None:
+        return None, (jsonify({"detail": "User not found"}), 404)
+
+    print(f"Fetching collection for user {user.id}")
+    items = (
+        UserCollectionGame.query
+        .filter_by(user_id=user.id)
+        .order_by(UserCollectionGame.updated_at.desc())
+        .all()
+    )
+    return [serialize_collection_item(item) for item in items]
+
+
+def set_collection_status(game_id: int, status: str):
+    user = current_user()
+    if status not in COLLECTION_STATUSES:
+        raise ValueError("Invalid collection status")
+
+    item = UserCollectionGame.query.filter_by(
+        user_id=user.id,
+        game_id=game_id,
+    ).first()
+
+    if item is None:
+        item = UserCollectionGame(
+            user_id=user.id,
+            game_id=game_id,
+            status=status,
+        )
+        db_session.add(item)
+    else:
+        item.status = status
+        print(item.status)
+    db_session.commit()
+    return serialize_collection_item(item)
+
+
+def remove_from_collection(game_id: int):
+    user = current_user()
+    item = UserCollectionGame.query.filter_by(
+        user_id=user.id,
+        game_id=game_id,
+    ).first()
+    if item is None:
+        return
+    db_session.delete(item)
+    db_session.commit()

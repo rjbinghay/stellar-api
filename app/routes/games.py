@@ -17,8 +17,8 @@ games_bp = Blueprint("stellar", __name__, url_prefix="/stellar")
 
 @games_bp.post("/game-refresh")
 def game_refresh():
-    target_count = int(request.args.get("target_count", "300"))
-    page_size = request.args.get("page_size", "300")
+    target_count = int(request.args.get("target_count", "40"))
+    page_size = request.args.get("page_size", "40")
     page = request.args.get("page")
 
     try:

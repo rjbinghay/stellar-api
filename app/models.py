@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timezone
+
 from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
@@ -132,3 +134,52 @@ class RawgGameDetail(Base):
     name_original = Column(String(255), nullable=True)
     description = Column(Text, nullable=True)
     raw_json = Column(Text, nullable=False)
+
+# app/models.py
+
+
+class UserCollectionGame(Base):
+    __tablename__ = "user_collection_games"
+    query = db_session.query_property()
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    game_id = Column(Integer, nullable=False)
+    status = Column(String(30), nullable=False)
+    created_at = Column(DateTime, default=datetime.now(
+        timezone.utc), nullable=False)
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "game_id",
+                         name="uq_user_collection_game"),
+    )
+
+
+class VisitTracker(Base):
+    __tablename__ = "visit_trackers"
+    query = db_session.query_property()
+
+    id = Column(Integer, primary_key=True)
+    ip_address = Column(String(80), nullable=False)
+    country = Column(String(120), nullable=True)
+    visit_count = Column(Integer, nullable=False, default=1)
+    first_visited_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+    last_visited_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("ip_address", name="uq_visit_tracker_ip_address"),
+    )

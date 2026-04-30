@@ -7,9 +7,11 @@ from app.extensions import Base, db_session, init_db
 from app.routes.games import games_bp
 from app.routes.health import health_bp
 from app.routes.users import auth_bp, users_bp
-
+from app.routes.visits import visits_bp
 
 # to delete if I migrate the whole database
+
+
 def ensure_profile_columns(engine):
     inspector = inspect(engine)
     user_columns = {column["name"]
@@ -32,7 +34,8 @@ def ensure_profile_columns(engine):
     with engine.begin() as connection:
         for column_name, column_type in missing_columns.items():
             connection.execute(
-                text(f"ALTER TABLE users ADD COLUMN {column_name} {column_type}")
+                text(
+                    f"ALTER TABLE users ADD COLUMN {column_name} {column_type}")
             )
 
 
@@ -51,6 +54,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.register_blueprint(users_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(games_bp)
+    app.register_blueprint(visits_bp)
 
     @app.teardown_appcontext
     def shutdown_session(exception=None):
